@@ -1,0 +1,142 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{FitzCLIM/graphics/compose}
+
+The \texttt{FitzCLIM/graphics/compose} package composes two designs
+with the Porter-Duff operators \textsc{over}, \textsc{in}, and
+\textsc{out}.  When both designs are uniform colors, the operators
+return one uniform color.  When one side is an indirect ink or a
+composite, the result is a composite design that records the operator
+and the two inks, and the frame manager composes it when it paints.
+
+\section{Functions}
+
+\lispFunctionSubsection{rgba-design?}
+
+The \texttt{rgba-design?} function returns true if \texttt{object} is
+a translucent uniform color.
+
+\lispFunctionSubsection{composite-design?}
+
+The \texttt{composite-design?} function returns true if
+\texttt{object} records a compositing operator.
+
+\lispFunctionSubsection{composite-design-operator}
+
+The \texttt{composite-design-operator} function returns the operator
+of \texttt{composite-design}: one of \texttt{:over}, \texttt{:in}, or
+\texttt{:out}.
+
+\lispFunctionSubsection{composite-design-ink-1}
+
+The \texttt{composite-design-ink-1} function returns the first design
+passed to the operator of \texttt{composite-design}.
+
+\lispFunctionSubsection{composite-design-ink-2}
+
+The \texttt{composite-design-ink-2} function returns the second design
+passed to the operator of \texttt{composite-design}.
+
+\section{Generics}
+
+\lispGenericSubsection{compose-over}
+
+The \texttt{compose-over} generic returns \texttt{design-1} painted
+over \texttt{design-2}.  A fully opaque \texttt{design-1} hides
+\texttt{design-2}.  A fully transparent \texttt{design-1} leaves
+\texttt{design-2}.
+
+\lispSyntax
+
+\texttt{(compose-over \lispVar{design-1} \lispVar{design-2})}
+
+\lispExamples
+
+\begin{lstlisting}
+(compose-over +red+ +blue+) ; Returns +red+
+(compose-over +transparent-ink+ +blue+) ; Returns +blue+
+(let ((ink (compose-over (compose-in +red+ (make-opacity 1/2)) +blue+)))
+  (color-rgb ink)) ; Returns 1/2, 0, and 1/2 as three values
+\end{lstlisting}
+
+\lispGenericSubsection{compose-in}
+
+The \texttt{compose-in} generic returns \texttt{design-1} masked by
+the opacity of \texttt{design-2}.  The color is the color of
+\texttt{design-1}.
+
+\lispSyntax
+
+\texttt{(compose-in \lispVar{design-1} \lispVar{design-2})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((ink (compose-in +red+ (make-opacity 1/2))))
+  (design-rgba ink)) ; Returns 1, 0, 0, and 1/2 as four values
+(compose-in +red+ +blue+) ; Returns +red+
+\end{lstlisting}
+
+\lispGenericSubsection{compose-out}
+
+The \texttt{compose-out} generic returns \texttt{design-1} masked by
+the transparency of \texttt{design-2}.
+
+\lispSyntax
+
+\texttt{(compose-out \lispVar{design-1} \lispVar{design-2})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((ink (compose-out +red+ (make-opacity 1/4))))
+  (design-rgba ink)) ; Returns 1, 0, 0, and 3/4 as four values
+(compose-out +red+ +blue+) ; Returns +transparent-ink+
+(compose-out +red+ +transparent-ink+) ; Returns +red+
+\end{lstlisting}
+
+\section{Types}
+
+\lispTypeSubsection{rgba-design}
+
+The \texttt{rgba-design} type is a uniform color that is neither fully
+opaque nor fully transparent.  It stores red, green, blue, and an
+opacity, each a real from $0$ to $1$.
+
+\lispTypeSubsection{composite-design}
+
+The \texttt{composite-design} type is a design recorded as an operator
+and two designs.  FitzCLIM uses it when the two designs are not both
+uniform colors.

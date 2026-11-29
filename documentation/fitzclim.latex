@@ -121,6 +121,12 @@
 \mainmatter
 
 \input{geometry-package.latex}
+\input{design-package.latex}
+\input{color-package.latex}
+\input{opacity-package.latex}
+\input{compose-package.latex}
+\input{line-style-package.latex}
+\input{text-style-package.latex}
 
 \backmatter
 

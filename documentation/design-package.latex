@@ -1,0 +1,117 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{FitzCLIM/graphics/design}
+
+The \texttt{FitzCLIM/graphics/design} package is the base of the graphics
+protocol.  A design is something that can be drawn: a color, an opacity,
+or one of the indirect inks that takes its color from the medium when it
+is drawn.  Colors and opacities live in the packages that follow.
+
+\section{Variables}
+
+\lispVariableSubsection{+foreground-ink+}
+
+The \texttt{+foreground-ink+} variable holds an indirect ink.  It draws
+in the medium's foreground color.
+
+\lispVariableSubsection{+background-ink+}
+
+The \texttt{+background-ink+} variable holds an indirect ink.  It draws
+in the medium's background color.
+
+\lispVariableSubsection{+flipping-ink+}
+
+The \texttt{+flipping-ink+} variable holds the ink that reverses the
+pixels it draws on.  Drawing it twice restores the picture.
+
+\section{Functions}
+
+\lispFunctionSubsection{designp}
+
+The \texttt{designp} function returns true if \texttt{object} is a
+design.
+
+\lispFunctionSubsection{colored-design?}
+
+The \texttt{colored-design?} function returns true if \texttt{object}
+has red, green, blue, and opacity channels.
+
+\lispFunctionSubsection{unit-interval?}
+
+The \texttt{unit-interval?} function returns true if \texttt{value} is
+a real from $0$ to $1$, inclusive.
+
+\section{Generics}
+
+\lispGenericSubsection{design-rgba}
+
+The \texttt{design-rgba} generic returns the red, green, blue, and
+opacity of \texttt{design}, as four values.  Each value is a real from
+$0$ to $1$.
+
+\lispSyntax
+
+\texttt{(design-rgba \lispVar{design})}
+
+\lispExamples
+
+\begin{lstlisting}
+(multiple-value-bind (red green blue opacity) (design-rgba +red+)
+  (list red green blue opacity)) ; Returns (1 0 0 1)
+\end{lstlisting}
+
+\section{Types}
+
+\lispTypeSubsection{design}
+
+The \texttt{design} type is the abstract base of the graphics protocol.
+The subclasses are \texttt{colored-design}, \texttt{opacity},
+\texttt{indirect-ink}, and \texttt{flipping-ink}.
+
+\lispTypeSubsection{colored-design}
+
+The \texttt{colored-design} type is a uniform design with red, green,
+blue, and an opacity.  A color is a colored design whose opacity is
+$1$.
+
+\lispTypeSubsection{indirect-ink}
+
+The \texttt{indirect-ink} type is an ink whose color is taken from the
+medium when it is drawn.
+
+\lispTypeSubsection{flipping-ink}
+
+The \texttt{flipping-ink} type is an ink that reverses the pixels it
+draws on.

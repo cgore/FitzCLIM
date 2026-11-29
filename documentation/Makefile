@@ -33,7 +33,13 @@
 #### POSSIBILITY OF SUCH DAMAGE.
 
 LATEX_FILES=fitzclim.latex copyright.latex introduction.latex \
-            geometry-package.latex
+            geometry-package.latex \
+            design-package.latex \
+            color-package.latex \
+            opacity-package.latex \
+            compose-package.latex \
+            line-style-package.latex \
+            text-style-package.latex
 
 all: fitzclim.dvi fitzclim.ps fitzclim.pdf
 

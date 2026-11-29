@@ -1,0 +1,184 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{FitzCLIM/graphics/color}
+
+The \texttt{FitzCLIM/graphics/color} package is the color protocol.  A
+color is an opaque uniform design with red, green, and blue channels,
+each a real from $0$ to $1$.  The package provides the named colors,
+the \textsc{Rg}b constructors and accessors, the \textsc{Ihs}
+coordinates, and a palette of contrasting inks.
+
+\section{Variables}
+
+\lispVariableSubsection{+black+}
+
+The \texttt{+black+} variable holds opaque black.
+
+\lispVariableSubsection{+white+}
+
+The \texttt{+white+} variable holds opaque white.
+
+\lispVariableSubsection{+red+}
+
+The \texttt{+red+} variable holds opaque red.
+
+\lispVariableSubsection{+green+}
+
+The \texttt{+green+} variable holds opaque green.
+
+\lispVariableSubsection{+blue+}
+
+The \texttt{+blue+} variable holds opaque blue.
+
+\lispVariableSubsection{+yellow+}
+
+The \texttt{+yellow+} variable holds opaque yellow.
+
+\lispVariableSubsection{+cyan+}
+
+The \texttt{+cyan+} variable holds opaque cyan.
+
+\lispVariableSubsection{+magenta+}
+
+The \texttt{+magenta+} variable holds opaque magenta.
+
+\section{Functions}
+
+\lispFunctionSubsection{colorp}
+
+The \texttt{colorp} function returns true if \texttt{object} is a
+color.
+
+\lispFunctionSubsection{make-rgb-color}
+
+The \texttt{make-rgb-color} function returns an opaque color with the
+channels \texttt{red}, \texttt{green}, and \texttt{blue}.  Each channel
+is a real from $0$ to $1$, and a channel outside that interval signals
+an error.
+
+\lispSyntax
+
+\texttt{(make-rgb-color \lispVar{red} \lispVar{green} \lispVar{blue})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((color (make-rgb-color 1/5 2/5 3/5)))
+  (colorp color)   ; Returns T
+  (color-rgb color)) ; Returns 1/5, 2/5, and 3/5 as three values
+\end{lstlisting}
+
+\lispFunctionSubsection{color-rgb}
+
+The \texttt{color-rgb} function returns the red, green, and blue
+channels of \texttt{color}, as three values.
+
+\lispFunctionSubsection{make-gray-color}
+
+The \texttt{make-gray-color} function returns a gray whose red, green,
+and blue channels are \texttt{luminance}.
+
+\lispSyntax
+
+\texttt{(make-gray-color \lispVar{luminance})}
+
+\lispFunctionSubsection{make-ihs-color}
+
+The \texttt{make-ihs-color} function returns the opaque color described
+by \texttt{intensity}, \texttt{hue}, and \texttt{saturation}.  Intensity
+is the average of the three channels.  Saturation is $1$ minus the
+minimum channel divided by the intensity, or $0$ when the intensity is
+$0$.  Hue is a fraction of a turn: $0$ is red, $\frac{1}{6}$ is yellow,
+$\frac{1}{3}$ is green, $\frac{1}{2}$ is cyan, $\frac{2}{3}$ is blue,
+and $\frac{5}{6}$ is magenta.  A color that falls outside the \textsc{Rg}b
+cube signals an error.
+
+\lispSyntax
+
+\texttt{(make-ihs-color \lispVar{intensity} \lispVar{hue}
+  \lispVar{saturation})}
+
+\lispExamples
+
+\begin{lstlisting}
+(multiple-value-bind (red green blue)
+    (color-rgb (make-ihs-color 1/2 1/4 1))
+  (list red green blue)) ; Returns (1/2 1 0)
+\end{lstlisting}
+
+\lispFunctionSubsection{color-ihs}
+
+The \texttt{color-ihs} function returns the intensity, hue, and
+saturation of \texttt{color}, as three values.  A gray has hue $0$ and
+saturation $0$.
+
+\lispExamples
+
+\begin{lstlisting}
+(multiple-value-bind (intensity hue saturation) (color-ihs +red+)
+  (list intensity hue saturation)) ; Returns (1/3 0 1)
+\end{lstlisting}
+
+\lispFunctionSubsection{contrasting-inks}
+
+The \texttt{contrasting-inks} function returns a list of \texttt{n}
+contrasting inks, starting at palette index \texttt{k}.  The palette
+holds eight inks in the order black, white, red, green, blue, yellow,
+cyan, and magenta.  Asking for more inks than the palette holds cycles
+through it.
+
+\lispSyntax
+
+\texttt{(contrasting-inks \lispVar{n} \&optional \lispVar{k})}
+
+\lispExamples
+
+\begin{lstlisting}
+(contrasting-inks 3)       ; Returns (+black+ +white+ +red+)
+(contrasting-inks 1 3)     ; Returns (+green+)
+(contrasting-inks 2 7)     ; Returns (+magenta+ +black+)
+\end{lstlisting}
+
+\lispFunctionSubsection{contrasting-inks-limit}
+
+The \texttt{contrasting-inks-limit} function returns how many mutually
+contrasting inks are in the palette.
+
+\section{Types}
+
+\lispTypeSubsection{color}
+
+The \texttt{color} type is an opaque color.  \texttt{standard-color}
+stores it as red, green, and blue, each a real from $0$ to $1$.

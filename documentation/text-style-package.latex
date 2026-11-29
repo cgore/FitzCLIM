@@ -1,0 +1,158 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{FitzCLIM/graphics/text-style}
+
+The \texttt{FitzCLIM/graphics/text-style} package is the text style
+protocol.  A text style holds a family, a face, and a size for drawing
+text.  Each component may be left unspecified, and
+\texttt{merge-text-styles} fills the unspecified components from a
+second style.
+
+\section{Variables}
+
+\lispVariableSubsection{*default-text-style*}
+
+The \texttt{*default-text-style*} variable holds the text style
+\texttt{(:sans-serif :roman :normal)}, which FitzCLIM uses when a
+medium has not chosen one.
+
+\lispVariableSubsection{*undefined-text-style*}
+
+The \texttt{*undefined-text-style*} variable holds the text style whose
+family, face, and size are all unspecified.
+
+\section{Functions}
+
+\lispFunctionSubsection{text-style-p}
+
+The \texttt{text-style-p} function returns true if \texttt{object} is
+a text style.
+
+\lispFunctionSubsection{make-text-style}
+
+The \texttt{make-text-style} function returns a text style.
+\texttt{nil} for any component leaves that component unspecified.
+\texttt{family} is \texttt{:fix}, \texttt{:serif},
+\texttt{:sans-serif}, or a font name.  \texttt{face} is
+\texttt{:roman}, \texttt{:bold}, \texttt{:italic},
+\texttt{:bold-italic}, or a list of those.  \texttt{size} is a size
+keyword, \texttt{:tiny} through \texttt{:huge} or
+\texttt{:smaller} and \texttt{:larger}, or a positive real in points.
+
+\lispSyntax
+
+\texttt{(make-text-style \lispVar{family} \lispVar{face} \lispVar{size})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((style (make-text-style :serif :bold 12)))
+  (text-style-family style) ; Returns :serif
+  (text-style-face style)   ; Returns :bold
+  (text-style-size style))  ; Returns 12
+(text-style-face (make-text-style :fix '(:italic :bold) :large)) ; Returns :bold-italic
+\end{lstlisting}
+
+\lispFunctionSubsection{text-style-family}
+
+The \texttt{text-style-family} function returns the family of
+\texttt{text-style}: \texttt{:fix}, \texttt{:serif},
+\texttt{:sans-serif}, a string, or \texttt{nil} when the family is
+unspecified.
+
+\lispFunctionSubsection{text-style-face}
+
+The \texttt{text-style-face} function returns the face of
+\texttt{text-style}: \texttt{:roman}, \texttt{:bold},
+\texttt{:italic}, \texttt{:bold-italic}, a list, or \texttt{nil} when
+the face is unspecified.
+
+\lispFunctionSubsection{text-style-size}
+
+The \texttt{text-style-size} function returns the size of
+\texttt{text-style}: a size keyword, a positive real in points, or
+\texttt{nil} when the size is unspecified.
+
+\lispFunctionSubsection{text-style-components}
+
+The \texttt{text-style-components} function returns the family, face,
+and size of \texttt{text-style}, as three values.
+
+\lispFunctionSubsection{parse-text-style}
+
+The \texttt{parse-text-style} function returns a text style.
+\texttt{style} is a text style, \texttt{nil}, or a list of a family,
+a face, and a size.  \texttt{nil} is
+\texttt{*undefined-text-style*}.
+
+\lispSyntax
+
+\texttt{(parse-text-style \lispVar{style})}
+
+\lispExamples
+
+\begin{lstlisting}
+(parse-text-style '(:fix :italic :small))
+  ; Returns the text style (:fix :italic :small)
+(parse-text-style nil) ; Returns *undefined-text-style*
+\end{lstlisting}
+
+\lispFunctionSubsection{merge-text-styles}
+
+The \texttt{merge-text-styles} function returns a text style.  Each
+component comes from \texttt{style-1} when \texttt{style-1} specifies
+it, and from \texttt{style-2} otherwise.
+
+\lispSyntax
+
+\texttt{(merge-text-styles \lispVar{style-1} \lispVar{style-2})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((style (merge-text-styles (make-text-style :serif nil :large)
+                                *default-text-style*)))
+  (text-style-family style) ; Returns :serif
+  (text-style-face style)   ; Returns :roman
+  (text-style-size style))  ; Returns :large
+\end{lstlisting}
+
+\section{Types}
+
+\lispTypeSubsection{text-style}
+
+The \texttt{text-style} type is a family, a face, and a size for
+drawing text.  \texttt{standard-text-style} stores it as those three
+components.

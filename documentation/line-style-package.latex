@@ -1,0 +1,140 @@
+%%%% Copyright (C) 2026, Christopher Mark Gore,
+%%%% Soli Deo Gloria,
+%%%% All rights reserved.
+%%%%
+%%%% 22 Forest Glade Court, Saint Charles, Missouri 63304 USA.
+%%%% Web: http://cgore.com
+%%%% Email: cgore@cgore.com
+%%%%
+%%%% Redistribution and use in source and binary forms, with or without
+%%%% modification, are permitted provided that the following conditions are met:
+%%%%
+%%%%     * Redistributions of source code must retain the above copyright
+%%%%       notice, this list of conditions and the following disclaimer.
+%%%%
+%%%%     * Redistributions in binary form must reproduce the above copyright
+%%%%       notice, this list of conditions and the following disclaimer in the
+%%%%       documentation and/or other materials provided with the distribution.
+%%%%
+%%%%     * Neither the name of Christopher Mark Gore nor the names of other
+%%%%       contributors may be used to endorse or promote products derived from
+%%%%       this software without specific prior written permission.
+%%%%
+%%%% THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+%%%% AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+%%%% IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+%%%% ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+%%%% LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+%%%% CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+%%%% SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+%%%% INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+%%%% CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+%%%% ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+%%%% POSSIBILITY OF SUCH DAMAGE.
+
+\lispPackageChapter{FitzCLIM/graphics/line-style}
+
+The \texttt{FitzCLIM/graphics/line-style} package is the line style
+protocol.  A line style holds the thickness, dashes, joints, and caps
+of a stroke.
+
+\section{Functions}
+
+\lispFunctionSubsection{line-style-p}
+
+The \texttt{line-style-p} function returns true if \texttt{object} is
+a line style.
+
+\lispFunctionSubsection{make-line-style}
+
+The \texttt{make-line-style} function returns a line style.
+\texttt{unit} is \texttt{:normal}, \texttt{:point}, or a positive
+real.  \texttt{thickness} is a non-negative real in that unit.
+\texttt{dashes} is \texttt{nil}, \texttt{t}, a positive real, or a
+sequence of positive lengths.  \texttt{joint-shape} is
+\texttt{:miter}, \texttt{:bevel}, \texttt{:round}, or \texttt{:none}.
+\texttt{cap-shape} is \texttt{:butt}, \texttt{:square},
+\texttt{:round}, or \texttt{:no-end-point}.
+
+\lispSyntax
+
+\texttt{(make-line-style \&key \lispVar{unit} \lispVar{thickness}
+  \lispVar{dashes} \lispVar{joint-shape} \lispVar{cap-shape})}
+
+\lispExamples
+
+\begin{lstlisting}
+(let ((style (make-line-style)))
+  (line-style-unit style)      ; Returns :normal
+  (line-style-thickness style) ; Returns 1
+  (line-style-dashes style)    ; Returns NIL
+  (line-style-joint-shape style) ; Returns :miter
+  (line-style-cap-shape style))  ; Returns :butt
+(line-style-dashes (make-line-style :dashes 3)) ; Returns (3 3)
+\end{lstlisting}
+
+\lispFunctionSubsection{line-style-unit}
+
+The \texttt{line-style-unit} function returns the unit of the
+thickness of \texttt{line-style}: \texttt{:normal}, \texttt{:point},
+or a positive real.
+
+\lispFunctionSubsection{line-style-thickness}
+
+The \texttt{line-style-thickness} function returns the thickness of
+\texttt{line-style}, in units of the line style.
+
+\lispFunctionSubsection{line-style-dashes}
+
+The \texttt{line-style-dashes} function returns the dashes of
+\texttt{line-style}: \texttt{nil} for a solid stroke, \texttt{t} for a
+default dash, or a list of positive dash and gap lengths.
+
+\lispFunctionSubsection{line-style-joint-shape}
+
+The \texttt{line-style-joint-shape} function returns the joint shape
+of \texttt{line-style}: \texttt{:miter}, \texttt{:bevel},
+\texttt{:round}, or \texttt{:none}.
+
+\lispFunctionSubsection{line-style-cap-shape}
+
+The \texttt{line-style-cap-shape} function returns the cap shape of
+\texttt{line-style}: \texttt{:butt}, \texttt{:square},
+\texttt{:round}, or \texttt{:no-end-point}.
+
+\lispFunctionSubsection{line-style-components}
+
+The \texttt{line-style-components} function returns the unit,
+thickness, dashes, joint shape, and cap shape of
+\texttt{line-style}, as five values.
+
+\lispFunctionSubsection{contrasting-dash-patterns}
+
+The \texttt{contrasting-dash-patterns} function returns a list of
+\texttt{n} contrasting dash patterns, starting at index \texttt{k}.
+The palette holds eight patterns.  Asking for more patterns than the
+palette holds cycles through it.
+
+\lispSyntax
+
+\texttt{(contrasting-dash-patterns \lispVar{n} \&optional
+  \lispVar{k})}
+
+\lispExamples
+
+\begin{lstlisting}
+(first (contrasting-dash-patterns 1)) ; Returns (2 2)
+\end{lstlisting}
+
+\lispFunctionSubsection{contrasting-dash-patterns-limit}
+
+The \texttt{contrasting-dash-patterns-limit} function returns how many
+contrasting dash patterns are in the palette.
+
+\section{Types}
+
+\lispTypeSubsection{line-style}
+
+The \texttt{line-style} type is the thickness, dashes, joints, and
+caps of a stroke.  \texttt{standard-line-style} stores it as its five
+components.

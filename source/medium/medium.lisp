@@ -61,6 +61,12 @@
            :medium-draw-rectangle*
            :medium-draw-text*
            :mediump
+           :text-size
+           :text-style-ascent
+           :text-style-descent
+           :text-style-fixed-width-p
+           :text-style-height
+           :text-style-width
            :with-drawing-options
            :with-identity-transformation
            :with-rotation
@@ -259,6 +265,139 @@ TRANSFORMATION is applied before the current transformation."
     ,stream
     (lambda () ,@body)
     :transformation (make-rotation-transformation ,angle ,origin)))
+
+(defgeneric text-style-ascent (text-style medium)
+  (:documentation "Return the ascent of TEXT-STYLE on MEDIUM.
+The ascent is the distance from the baseline to the top of the text.")
+  (:method (text-style (medium medium))
+    (nth-value 1 (text-metrics text-style ""))))
+
+(defgeneric text-style-descent (text-style medium)
+  (:documentation "Return the descent of TEXT-STYLE on MEDIUM.
+The descent is the distance from the baseline to the bottom of the text.")
+  (:method (text-style (medium medium))
+    (nth-value 2 (text-metrics text-style ""))))
+
+(defgeneric text-style-height (text-style medium)
+  (:documentation "Return the height of TEXT-STYLE on MEDIUM.
+The height is the ascent plus the descent.")
+  (:method (text-style (medium medium))
+    (+ (text-style-ascent text-style medium)
+       (text-style-descent text-style medium))))
+
+(defgeneric text-style-width (text-style medium)
+  (:documentation "Return the width of one character of TEXT-STYLE on MEDIUM.
+The result is NIL when the characters do not share one width.")
+  (:method (text-style (medium medium))
+    (nth-value 0 (text-metrics text-style "M"))))
+
+(defgeneric text-style-fixed-width-p (text-style medium)
+  (:documentation "Return true when every character of TEXT-STYLE has the same width on MEDIUM.")
+  (:method (text-style (medium medium))
+    (and (text-style-width text-style medium) t)))
+
+(defun text-size (stream object &key text-style (start 0) end)
+  "Return the width, height, final x, final y, and baseline of OBJECT.
+OBJECT is a string or a character.  START and END select a substring.
+TEXT-STYLE defaults to STREAM's text style.  The width is the widest
+line.  The height is one line for each line of text.  The final
+position is where the cursor would be after drawing the text, and a
+newline returns to the left margin.  The baseline is the ascent.  The
+cursor does not move."
+  (let* ((style (or text-style (stream-text-style stream)))
+         (text (etypecase object
+                 (character (string object))
+                 (string (subseq object start (or end (length object))))))
+         (ascent (if (mediump (stream-medium stream))
+                     (text-style-ascent style (stream-medium stream))
+                     (nth-value 1 (text-metrics style ""))))
+         (line-height (text-line-height style))
+         (x (stream-cursor-x stream))
+         (y (stream-cursor-y stream))
+         (widest 0)
+         (line-width 0)
+         (height 0))
+    (flet ((end-line ()
+             (setf widest (max widest line-width)
+                   height (+ height line-height)
+                   line-width 0
+                   x (stream-left-margin stream)
+                   y (+ y line-height))))
+      (loop for character across text
+            do (if (char= character #\Newline)
+                   (end-line)
+                   (let ((advance (nth-value 0
+                                             (text-metrics style
+                                                           (string character)))))
+                     (incf line-width advance)
+                     (incf x advance))))
+      (unless (and (plusp (length text))
+                   (char= (char text (1- (length text))) #\Newline))
+        (setf widest (max widest line-width))
+        (when (plusp (length text))
+          (incf height line-height))))
+    (values widest height x y ascent)))
+
+(behavior 'text-size
+  (let ((stream (make-instance 'output-recording-stream))
+        (medium (make-instance 'basic-medium)))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream "Hi")
+      (should= 72/5 width)
+      (should= 12 height)
+      (should= 72/5 final-x)
+      (should= 0 final-y)
+      (should= 48/5 baseline))
+    (should= 0 (stream-cursor-x stream))
+    (should= 0 (stream-cursor-y stream))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream "abcd" :start 1 :end 3)
+      (should= 72/5 width)
+      (should= 12 height)
+      (should= 72/5 final-x)
+      (should= 0 final-y)
+      (should= 48/5 baseline))
+    (should= 36/5 (nth-value 0 (text-size stream #\A)))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream "")
+      (should= 0 width)
+      (should= 0 height)
+      (should= 0 final-x)
+      (should= 0 final-y)
+      (should= 48/5 baseline))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream #\Newline)
+      (declare (ignore baseline))
+      (should= 0 width)
+      (should= 12 height)
+      (should= 0 final-x)
+      (should= 12 final-y))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream (format nil "A~%BB")
+                   :text-style (make-text-style :fix :bold 10))
+      (declare (ignore baseline))
+      (should= 12 width)
+      (should= 20 height)
+      (should= 12 final-x)
+      (should= 10 final-y))
+    (setf (stream-cursor-x stream) 10
+          (stream-cursor-y stream) 4)
+    (setf (stream-left-margin stream) 2)
+    (multiple-value-bind (width height final-x final-y baseline)
+        (text-size stream (format nil "A~%B"))
+      (declare (ignore height baseline))
+      (should= 36/5 width)
+      (should= (+ 2 36/5) final-x)
+      (should= 16 final-y))
+    (should= 10 (stream-cursor-x stream))
+    (should= 4 (stream-cursor-y stream))
+    (should= 96/5 (text-style-ascent (make-text-style :serif :roman :huge) medium))
+    (should= 24/5 (text-style-descent (make-text-style :serif :roman :huge) medium))
+    (should= 24 (text-style-height (make-text-style :serif :roman :huge) medium))
+    (should= 72/5 (text-style-width (make-text-style :fix :roman :huge) medium))
+    (should-be-true (text-style-fixed-width-p
+                     (make-text-style :sans-serif :roman :normal) medium))
+    (should= 12 (text-style-height nil medium))))
 
 (behavior 'medium
   (let ((medium (make-instance 'basic-medium)))

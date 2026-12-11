@@ -341,6 +341,17 @@ so a Lisp range is scaled onto 0 through 1000.")
   (rect system-area-pointer)
   (region system-area-pointer)
   (flags (unsigned 32)))
+(define-alien-routine ("BitBlt" bit-blt) (signed 32)
+  (destination system-area-pointer)
+  (x-destination (signed 32))
+  (y-destination (signed 32))
+  (width (signed 32))
+  (height (signed 32))
+  (source system-area-pointer)
+  (x-source (signed 32))
+  (y-source (signed 32))
+  (rop (unsigned 32)))
+
 (define-alien-routine ("GetDC" get-dc) system-area-pointer
   (hwnd system-area-pointer))
 (define-alien-routine ("ReleaseDC" release-dc) (signed 32)
@@ -1055,6 +1066,24 @@ whose opacity is below one half is skipped."
 (defun line-dashed? (style)
   "Return true when STYLE asks for a dashed stroke."
   (and style (line-style-dashes style)))
+
+(defmethod medium-clear-area ((medium gdi-medium) left top right bottom)
+  (if *gdi-hdc*
+      (fill-color-rect *gdi-hdc* (medium-background medium)
+                       (round left) (round top)
+                       (round right) (round bottom))
+      (invalidate-sheet (medium-sheet medium))))
+
+(defmethod medium-copy-area ((medium gdi-medium) from-x from-y width height
+                             to-x to-y)
+  (let ((pixel-width (round width))
+        (pixel-height (round height)))
+    (if (and *gdi-hdc* (plusp pixel-width) (plusp pixel-height))
+        (bit-blt *gdi-hdc* (round to-x) (round to-y)
+                 pixel-width pixel-height
+                 *gdi-hdc* (round from-x) (round from-y)
+                 #x00CC0020)
+        (invalidate-sheet (medium-sheet medium)))))
 
 (defun invalidate-sheet (sheet)
   "Ask Windows to paint SHEET again."
@@ -2738,6 +2767,13 @@ added.  Returns NIL when the file cannot be loaded."
              (should= #xffffff (pane-pixel canvas 58 8))
              (should= #x0000ff (pane-pixel canvas 42 42))
              (should-be-true (pane-has-dark-pixel? canvas 2 34 24 16))
+             (clear-area canvas 2 2 16 12)
+             (send-message (sheet-mirror canvas) +wm-paint+ 0 0)
+             (should= #xffffff (pane-pixel canvas 6 6))
+             (copy-area canvas 20 2 12 12 2 2)
+             (send-message (sheet-mirror canvas) +wm-paint+ 0 0)
+             (should= #x000000 (pane-pixel canvas 6 6))
+             (should= #xffffff (pane-pixel canvas 24 6))
              (when *window-proc-error*
                (error "The window procedure failed: ~A" *window-proc-error*))
              (disown-frame manager frame)))

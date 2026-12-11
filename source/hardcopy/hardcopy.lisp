@@ -151,6 +151,19 @@ opacity below one half are omitted."
                (#\\ (write-string "\\\\" out))
                (otherwise (write-char character out))))))
 
+(defmethod medium-clear-area ((medium postscript-medium) left top right bottom)
+  (medium-draw-rectangle* medium left top right bottom
+                          :filled t
+                          :ink (medium-background medium)
+                          :line-style (make-line-style)))
+
+(defmethod medium-copy-area ((medium postscript-medium) from-x from-y
+                             width height to-x to-y)
+  "A PostScript page has no framebuffer, so a copy draws nothing.
+Output records still move, and a later replay draws them in the new place."
+  (declare (ignore medium from-x from-y width height to-x to-y))
+  nil)
+
 (defmethod medium-draw-point* ((medium postscript-medium) x y &key ink line-style)
   (when (begin-postscript-ink medium ink line-style)
     (write-postscript medium x (postscript-y medium y) "moveto")

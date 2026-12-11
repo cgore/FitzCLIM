@@ -45,7 +45,11 @@
            :invoke-with-drawing-options
            :medium
            :medium-background
+           :clear-area
+           :copy-area
+           :medium-clear-area
            :medium-clipping-region
+           :medium-copy-area
            :medium-default-text-style
            :medium-foreground
            :medium-ink
@@ -124,6 +128,83 @@ receive drawing calls.  A port turns those calls into pixels later."))
 (defun mediump (object)
   "Return true if OBJECT is a medium."
   (typep object 'medium))
+
+(defgeneric medium-clear-area (medium left top right bottom)
+  (:documentation "Fill the rectangle on MEDIUM with its background.
+LEFT and TOP are included.  RIGHT and BOTTOM are excluded.")
+  (:method ((medium basic-medium) left top right bottom)
+    (declare (ignore medium left top right bottom))
+    nil))
+
+(defgeneric medium-copy-area (medium from-x from-y width height to-x to-y)
+  (:documentation "Copy a rectangle of MEDIUM's pixels.
+The source starts at FROM-X and FROM-Y and is WIDTH by HEIGHT.  The
+copy is placed at TO-X and TO-Y.  A medium with no pixels does nothing.")
+  (:method ((medium basic-medium) from-x from-y width height to-x to-y)
+    (declare (ignore medium from-x from-y width height to-x to-y))
+    nil))
+
+(defun record-inside-rectangle? (record left top right bottom)
+  "Return true when RECORD's sheet box lies inside the rectangle.
+The rectangle includes its minimum edges and excludes its maximum edges."
+  (multiple-value-bind (record-left record-top record-right record-bottom)
+      (output-record-sheet-box record)
+    (and (<= left record-left)
+         (<= top record-top)
+         (< record-right right)
+         (< record-bottom bottom))))
+
+(defun clear-area (stream x1 y1 x2 y2)
+  "Clear the rectangle on STREAM and drop output records that meet it.
+The rectangle includes its minimum edges and excludes its maximum
+edges.  An empty rectangle does nothing."
+  (let* ((left (min x1 x2))
+         (top (min y1 y2))
+         (right (max x1 x2))
+         (bottom (max y1 y2)))
+    (unless (and (> right left) (> bottom top))
+      (return-from clear-area nil))
+    (when (stream-recording-p stream)
+      (let ((region (make-rectangle* left top right bottom))
+            (doomed nil))
+        (map-over-output-records-overlapping-region
+         (lambda (record) (push record doomed))
+         (stream-output-history stream)
+         region)
+        (dolist (record doomed)
+          (delete-output-record record (stream-output-history stream) nil))))
+    (let ((medium (stream-medium stream)))
+      (when (and medium (stream-drawing-p stream))
+        (medium-clear-area medium left top right bottom))))
+  nil)
+
+(defun copy-area (stream from-x from-y width height to-x to-y)
+  "Copy a rectangle of STREAM's output, both records and pixels.
+A record moves only when its whole box lies inside the source.  The
+source includes its minimum edges and excludes its maximum edges.  A
+width or height that is not positive does nothing."
+  (unless (and (realp width) (plusp width) (realp height) (plusp height))
+    (return-from copy-area nil))
+  (let ((dx (- to-x from-x))
+        (dy (- to-y from-y))
+        (right (+ from-x width))
+        (bottom (+ from-y height)))
+    (when (and (stream-recording-p stream)
+               (not (and (zerop dx) (zerop dy))))
+      (let ((moving nil))
+        (map-over-output-records
+         (lambda (record x y)
+           (declare (ignore x y))
+           (when (record-inside-rectangle? record from-x from-y right bottom)
+             (push record moving)))
+         (stream-output-history stream))
+        (dolist (record moving)
+          (multiple-value-bind (x y) (output-record-position record)
+            (set-output-record-position record (+ x dx) (+ y dy))))))
+    (let ((medium (stream-medium stream)))
+      (when (and medium (stream-drawing-p stream))
+        (medium-copy-area medium from-x from-y width height to-x to-y))))
+  nil)
 
 (defun medium-merged-text-style (medium)
   "Return the text style used for drawing on MEDIUM.

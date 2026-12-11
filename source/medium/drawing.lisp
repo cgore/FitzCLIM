@@ -804,3 +804,19 @@ a filled triangle, and the shaft stops at the base of each head."
       (replay (stream-output-history stream) stream)
       (should-be-true (find :line (medium-notes medium) :key #'first))
       (should-be-true (find :polygon (medium-notes medium) :key #'first)))))
+
+(behavior 'with-local-coordinates
+  (let* ((medium (make-instance 'noted-medium))
+         (stream (make-instance 'output-recording-stream :medium medium)))
+    (setf (stream-cursor-x stream) 3
+          (stream-cursor-y stream) 4)
+    (with-local-coordinates (stream)
+      (draw-point* stream 0 0)
+      (should-equal '(:point 3 4) (first (medium-notes medium))))
+    (with-local-coordinates (stream 10 6)
+      (draw-line* stream 0 0 2 0)
+      (should-equal '(:line 10 6 12 6) (first (medium-notes medium))))
+    (with-translation (stream 2 3)
+      (with-local-coordinates (stream 4 5)
+        (draw-point* stream 1 1)
+        (should-equal '(:point 7 9) (first (medium-notes medium)))))))

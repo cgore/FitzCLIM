@@ -69,6 +69,7 @@
            :text-style-width
            :with-drawing-options
            :with-identity-transformation
+           :with-local-coordinates
            :with-rotation
            :with-scaling
            :with-translation))
@@ -259,6 +260,28 @@ TRANSFORMATION is applied before the current transformation."
     (lambda () ,@body)
     :transformation (make-scaling-transformation ,sx ,sy ,origin)))
 
+(defmacro with-local-coordinates ((stream &optional x y) &body body)
+  "Run BODY in a coordinate system whose origin is at X and Y.
+X and Y default to STREAM's cursor.  The cursor starts at the new
+origin.  On the way out, the cursor is translated back into the
+surrounding coordinates."
+  (let ((stream-var (gensym "STREAM"))
+        (x-var (gensym "X"))
+        (y-var (gensym "Y")))
+    `(let* ((,stream-var ,stream)
+            (,x-var ,(if x x `(stream-cursor-x ,stream-var)))
+            (,y-var ,(if y y `(stream-cursor-y ,stream-var))))
+       (invoke-with-drawing-options
+        ,stream-var
+        (lambda ()
+          (setf (stream-cursor-x ,stream-var) 0
+                (stream-cursor-y ,stream-var) 0)
+          (unwind-protect
+               (progn ,@body)
+            (incf (stream-cursor-x ,stream-var) ,x-var)
+            (incf (stream-cursor-y ,stream-var) ,y-var)))
+        :transformation (make-translation-transformation ,x-var ,y-var)))))
+
 (defmacro with-rotation ((stream angle &optional origin) &body body)
   "Run BODY with STREAM's coordinates rotated by ANGLE radians."
   `(invoke-with-drawing-options
@@ -337,6 +360,37 @@ cursor does not move."
         (when (plusp (length text))
           (incf height line-height))))
     (values widest height x y ascent)))
+
+(behavior 'with-local-coordinates
+  (let ((stream (make-instance 'output-recording-stream)))
+    (setf (stream-cursor-x stream) 3
+          (stream-cursor-y stream) 4)
+    (with-local-coordinates (stream)
+      (should= 0 (stream-cursor-x stream))
+      (should= 0 (stream-cursor-y stream))
+      (multiple-value-bind (x y)
+          (transform-position (stream-transformation stream) 1 2)
+        (should= 4 x)
+        (should= 6 y))
+      (setf (stream-cursor-x stream) 5
+            (stream-cursor-y stream) 1))
+    (should= 8 (stream-cursor-x stream))
+    (should= 5 (stream-cursor-y stream))
+    (multiple-value-bind (x y)
+        (transform-position (stream-transformation stream) 1 2)
+      (should= 1 x)
+      (should= 2 y))
+    (with-local-coordinates (stream 0 0)
+      (multiple-value-bind (x y)
+          (transform-position (stream-transformation stream) 1 1)
+        (should= 1 x)
+        (should= 1 y)))
+    (with-translation (stream 2 3)
+      (with-local-coordinates (stream 4 5)
+        (multiple-value-bind (x y)
+            (transform-position (stream-transformation stream) 0 0)
+          (should= 6 x)
+          (should= 8 y))))))
 
 (behavior 'text-size
   (let ((stream (make-instance 'output-recording-stream))

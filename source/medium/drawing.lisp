@@ -42,7 +42,11 @@
         :FitzCLIM/graphics/text-style
         :FitzCLIM/output-record
         :FitzCLIM/medium)
-  (:export :draw-circle
+  (:export :draw-arrow
+           :draw-arrow*
+           :draw-arrows
+           :draw-arrows*
+           :draw-circle
            :draw-circle*
            :draw-ellipse
            :draw-ellipse*
@@ -318,6 +322,94 @@ A sequence of points becomes alternating x and y values."
   "Draw a line for each successive pair of POINTS."
   (apply #'draw-lines* stream points options))
 
+(defun arrow-drawing-options (options)
+  "Return OPTIONS without the keyword arguments that belong to an arrow."
+  (loop for (key value) on options by #'cddr
+        unless (member key '(:line-thickness :from-head :to-head
+                             :head-length :head-width))
+          collect key
+          and collect value))
+
+(defun draw-arrow-head (stream tip-x tip-y ux uy head-length head-width thickness)
+  "Draw a filled triangular head whose tip is (TIP-X, TIP-Y).
+(UX, UY) is a unit vector pointing toward the tip."
+  (let* ((base-x (- tip-x (* ux head-length)))
+         (base-y (- tip-y (* uy head-length)))
+         (half (/ head-width 2))
+         (px (- uy))
+         (py ux))
+    (draw-polygon-1 stream
+                    (list tip-x tip-y
+                          (+ base-x (* px half))
+                          (+ base-y (* py half))
+                          (- base-x (* px half))
+                          (- base-y (* py half)))
+                    t
+                    t
+                    thickness)))
+
+(defun draw-arrow-1 (stream x1 y1 x2 y2 thickness from-head to-head
+                     head-length head-width)
+  "Record and draw one arrow.  Each head shortens the shaft by HEAD-LENGTH.
+A zero-length arrow, or a head whose size is not positive, is a line."
+  (let* ((dx (- x2 x1))
+         (dy (- y2 y1))
+         (length (sqrt (+ (* dx dx) (* dy dy))))
+         (headed (and (not (zerop length))
+                      (or from-head to-head)
+                      (realp head-length)
+                      (plusp head-length)
+                      (realp head-width)
+                      (plusp head-width))))
+    (if (not headed)
+        (draw-line-1 stream x1 y1 x2 y2 thickness)
+        (let* ((ux (/ dx length))
+               (uy (/ dy length))
+               (shaft-x1 (if from-head (+ x1 (* ux head-length)) x1))
+               (shaft-y1 (if from-head (+ y1 (* uy head-length)) y1))
+               (shaft-x2 (if to-head (- x2 (* ux head-length)) x2))
+               (shaft-y2 (if to-head (- y2 (* uy head-length)) y2)))
+          (when (plusp (+ (* (- shaft-x2 shaft-x1) ux)
+                          (* (- shaft-y2 shaft-y1) uy)))
+            (draw-line-1 stream shaft-x1 shaft-y1 shaft-x2 shaft-y2 thickness))
+          (when from-head
+            (draw-arrow-head stream x1 y1 (- ux) (- uy)
+                             head-length head-width thickness))
+          (when to-head
+            (draw-arrow-head stream x2 y2 ux uy
+                             head-length head-width thickness))))))
+
+(defun draw-arrow* (stream x1 y1 x2 y2 &rest options &key line-thickness
+                    (from-head nil) (to-head t) (head-length 10) (head-width 5)
+                    &allow-other-keys)
+  "Draw an arrow from (X1, Y1) to (X2, Y2).
+TO-HEAD defaults to true and FROM-HEAD to false.  HEAD-LENGTH and
+HEAD-WIDTH are in user coordinates and default to 10 and 5.  A head is
+a filled triangle, and the shaft stops at the base of each head."
+  (apply #'invoke-with-drawing-options
+         stream
+         (lambda ()
+           (draw-arrow-1 stream x1 y1 x2 y2 line-thickness
+                         from-head to-head head-length head-width))
+         (arrow-drawing-options options)))
+
+(defun draw-arrows* (stream coordinates &rest options)
+  "Draw an arrow for each group of four coordinates."
+  (let ((coords (flat-coordinates coordinates)))
+    (loop for (x1 y1 x2 y2) on coords by #'cddddr
+          do (apply #'draw-arrow* stream x1 y1 x2 y2 options))))
+
+(defun draw-arrow (stream point-1 point-2 &rest options)
+  "Draw an arrow from POINT-1 to POINT-2."
+  (apply #'draw-arrow* stream
+         (point-x point-1) (point-y point-1)
+         (point-x point-2) (point-y point-2)
+         options))
+
+(defun draw-arrows (stream points &rest options)
+  "Draw an arrow for each successive pair of POINTS."
+  (apply #'draw-arrows* stream points options))
+
 (defun draw-rectangle* (stream x1 y1 x2 y2 &rest options &key (filled t) line-thickness
                         &allow-other-keys)
   "Draw the rectangle with corners (X1, Y1) and (X2, Y2)."
@@ -526,6 +618,11 @@ A sequence of points becomes alternating x and y values."
   (declare (ignore filled ink line-style))
   (push (list :rectangle x1 y1 x2 y2) (medium-notes medium)))
 
+(defmethod medium-draw-polygon* ((medium noted-medium) coordinates
+                                 &key closed filled ink line-style)
+  (declare (ignore closed ink line-style))
+  (push (list* :polygon filled coordinates) (medium-notes medium)))
+
 (defmethod medium-draw-text* ((medium noted-medium) string x y
                               &key start end align-x align-y text-style ink)
   (declare (ignore start end align-x align-y text-style ink))
@@ -571,3 +668,139 @@ A sequence of points becomes alternating x and y values."
     (setf (medium-notes medium) nil)
     (replay (stream-output-history stream) stream)
     (should-be-true (find :line (medium-notes medium) :key #'first))))
+
+(behavior 'draw-arrow*
+  (labels ((line-ends (record)
+             (multiple-value-bind (x y) (output-record-position record)
+               (list (+ x (line-record-x1 record))
+                     (+ y (line-record-y1 record))
+                     (+ x (line-record-x2 record))
+                     (+ y (line-record-y2 record)))))
+           (polygon-ends (record)
+             (multiple-value-bind (x y) (output-record-position record)
+               (loop for (px py) in (polygon-record-points record)
+                     collect (+ x px)
+                     collect (+ y py))))
+           (same-numbers (expected actual)
+             (should= (length expected) (length actual))
+             (loop for left in expected
+                   for right in actual
+                   do (should= left right)))
+           (fresh ()
+             (let ((medium (make-instance 'noted-medium)))
+               (values medium
+                       (make-instance 'output-recording-stream :medium medium))))
+           (records (stream type)
+             (remove-if-not (lambda (record) (typep record type))
+                            (output-record-children
+                             (stream-output-history stream)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (draw-arrow* stream 0 0 40 0)
+      (same-numbers '(0 0 30 0) (line-ends (first (records stream 'line-displayed-output-record))))
+      (same-numbers '(40 0 30 5/2 30 -5/2)
+                    (polygon-ends (first (records stream 'polygon-displayed-output-record))))
+      (should-eq :polygon (first (first (medium-notes medium))))
+      (should-eq :line (first (second (medium-notes medium)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 40 0 :head-length 10 :head-width 6 :ink +red+
+                   :line-style (make-line-style :dashes '(4 2)))
+      (let ((line (first (records stream 'line-displayed-output-record)))
+            (head (first (records stream 'polygon-displayed-output-record))))
+        (same-numbers '(0 0 30 0) (line-ends line))
+        (should-equal '(4 2) (line-style-dashes (displayed-line-style line)))
+        (should-be-true (polygon-record-filled head))
+        (same-numbers '(40 0 30 3 30 -3) (polygon-ends head))
+        (should-eq +red+ (displayed-output-record-ink line))
+        (should-eq +red+ (displayed-output-record-ink head))
+        (should-be-true (output-record-contains-position-p
+                         (stream-output-history stream) 40 0))
+        (should-be-true (output-record-contains-position-p
+                         (stream-output-history stream) 15 0))
+        (should-be-false (output-record-contains-position-p
+                          (stream-output-history stream) 30 4))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 0 40 :head-length 10 :head-width 6)
+      (same-numbers '(0 0 0 30)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (same-numbers '(0 40 -3 30 3 30)
+                    (polygon-ends (first (records stream 'polygon-displayed-output-record)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 40 0 :from-head t :to-head t :head-length 10 :head-width 6)
+      (same-numbers '(10 0 30 0)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (should= 2 (length (records stream 'polygon-displayed-output-record)))
+      (same-numbers '(0 0 10 -3 10 3)
+                    (polygon-ends (first (records stream 'polygon-displayed-output-record))))
+      (same-numbers '(40 0 30 3 30 -3)
+                    (polygon-ends (second (records stream 'polygon-displayed-output-record)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 40 0 :from-head nil :to-head nil)
+      (same-numbers '(0 0 40 0)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (should-be-null (records stream 'polygon-displayed-output-record)))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 3 4 3 4)
+      (same-numbers '(3 4 3 4)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (should-be-null (records stream 'polygon-displayed-output-record)))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 4 0 :head-length 10 :head-width 4)
+      (should-be-null (records stream 'line-displayed-output-record))
+      (same-numbers '(4 0 -6 2 -6 -2)
+                    (polygon-ends (first (records stream 'polygon-displayed-output-record)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow* stream 0 0 40 0 :head-width 0)
+      (same-numbers '(0 0 40 0)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (should-be-null (records stream 'polygon-displayed-output-record)))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (with-translation (stream 5 7)
+        (draw-arrow* stream 0 0 40 0 :head-length 10 :head-width 6))
+      (same-numbers '(5 7 35 7)
+                    (line-ends (first (records stream 'line-displayed-output-record))))
+      (same-numbers '(45 7 35 10 35 4)
+                    (polygon-ends (first (records stream 'polygon-displayed-output-record))))
+      (should-be-false (output-record-contains-position-p
+                        (stream-output-history stream) 40 0)))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (with-drawing-options (stream :clipping-region (make-rectangle* 0 -1 20 1))
+        (draw-arrow* stream 0 0 40 0 :head-length 10 :head-width 6))
+      (should-be-true (records stream 'line-displayed-output-record))
+      (should-be-null (records stream 'polygon-displayed-output-record))
+      (let ((before (output-record-count (stream-output-history stream))))
+        (with-drawing-options (stream :clipping-region (make-rectangle* 100 100 110 110))
+          (draw-arrow* stream 0 0 40 0))
+        (should= before (output-record-count (stream-output-history stream)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrow stream (make-point 0 0) (make-point 40 0) :head-length 10 :head-width 6)
+      (same-numbers '(0 0 30 0)
+                    (line-ends (first (records stream 'line-displayed-output-record)))))
+    (multiple-value-bind (medium stream) (fresh)
+      (declare (ignore medium))
+      (draw-arrows* stream '(0 0 40 0 0 10 40 10) :head-length 10 :head-width 6)
+      (should= 2 (length (records stream 'line-displayed-output-record)))
+      (should= 2 (length (records stream 'polygon-displayed-output-record)))
+      (draw-arrows stream (list (make-point 0 20) (make-point 40 20))
+                   :head-length 10 :head-width 6)
+      (should= 3 (length (records stream 'line-displayed-output-record))))
+    (multiple-value-bind (medium stream) (fresh)
+      (draw-arrow* stream 0 0 40 0 :head-length 10 :head-width 6)
+      (let ((before (output-record-count (stream-output-history stream))))
+        (with-output-recording-options (stream :record nil :draw t)
+          (draw-arrow* stream 0 20 40 20 :head-length 10 :head-width 6)
+          (should= before (output-record-count (stream-output-history stream)))
+          (should-eq :polygon (first (first (medium-notes medium))))))
+      (setf (medium-notes medium) nil)
+      (replay (stream-output-history stream) stream)
+      (should-be-true (find :line (medium-notes medium) :key #'first))
+      (should-be-true (find :polygon (medium-notes medium) :key #'first)))))

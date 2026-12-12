@@ -35,8 +35,8 @@
 \lispPackageChapter{FitzCLIM/geometry}
 
 The \texttt{FitzCLIM/geometry} package is the geometry protocol.  It
-provides points, lines, polylines, paths, rectangles, polygons,
-ellipses, elliptical arcs, affine transformations, and the region
+provides points, lines, polylines, paths, Bezier curves, rectangles,
+polygons, ellipses, elliptical arcs, affine transformations, and the region
 operations on them: containment, union, intersection, difference,
 equality, and bounding rectangles.  The protocol stays two-dimensional.
 Regions, transforms, and clipping are a plane, and they stay out of the
@@ -738,8 +738,18 @@ polygon includes its closing edge.  An open polyline does not.
 \lispTypeSubsection{path}
 
 The \texttt{path} type is a one-dimensional region.  Lines, polylines,
-and elliptical arcs are paths.  \texttt{make-path} joins other paths
-into one.  A position is on the compound path when it is on some piece.
+Bezier curves, and elliptical arcs are paths.  \texttt{make-path} joins
+other paths into one.  A position is on the compound path when it is
+on some piece.
+
+\lispTypeSubsection{bezier-curve}
+
+The \texttt{bezier-curve} type is a cubic Bezier path.
+\texttt{make-bezier-curve*} takes eight coordinates: the start, two
+control points, and the end.  \texttt{bezier-curve-at} returns the
+point at a parameter from 0 to 1.  The middle control points pull the
+curve.  They need not lie on it.  The bounding rectangle is taken from
+points on the curve.
 
 \lispTypeSubsection{ellipse}
 

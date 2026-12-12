@@ -102,6 +102,7 @@
            :replay
            :replay-displayed-output-record
            :replay-output-record
+           :set-output-record-extent
            :set-output-record-position
            :standard-sequence-output-record
            :standard-tree-output-history

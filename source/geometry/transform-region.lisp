@@ -82,6 +82,11 @@
                                                        (rectangle-max-y region))))
                     :convex-p t)))
 
+(defmethod transform-region ((transformation transformation)
+                             (region standard-bezier-curve))
+  (make-bezier-curve (mapcar (lambda (point) (transform-point transformation point))
+                             (bezier-curve-points region))))
+
 (defmethod transform-region ((transformation transformation) (region standard-line))
   (make-line (transform-point transformation (line-start-point region))
              (transform-point transformation (line-end-point region))))

@@ -70,8 +70,10 @@
         :depends-on ("rectangle" "polygon"))
        (:file "ellipse"
         :depends-on ("line" "combine" "transformation"))
+       (:file "bezier"
+        :depends-on ("line"))
        (:file "transform-region"
-        :depends-on ("combine" "transformation" "ellipse" "line"))
+        :depends-on ("combine" "transformation" "ellipse" "line" "bezier"))
        (:file "bounding-rectangle"
         :depends-on ("polygon" "rectangle" "combine" "ellipse" "line"))))
      (:module "graphics"

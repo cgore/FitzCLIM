@@ -44,6 +44,8 @@
         :FitzCLIM/medium)
   (:export :draw-arrow
            :draw-arrow*
+           :draw-bezier
+           :draw-bezier*
            :draw-arrows
            :draw-arrows*
            :draw-circle
@@ -322,6 +324,43 @@ A sequence of points becomes alternating x and y values."
   "Draw a line for each successive pair of POINTS."
   (apply #'draw-lines* stream points options))
 
+(defun draw-bezier-1 (stream x0 y0 x1 y1 x2 y2 x3 y3 thickness)
+  "Record and draw one cubic Bezier curve."
+  (multiple-value-bind (rx0 ry0 sx0 sy0) (stream-record-position stream x0 y0)
+    (multiple-value-bind (rx1 ry1 sx1 sy1) (stream-record-position stream x1 y1)
+      (multiple-value-bind (rx2 ry2 sx2 sy2) (stream-record-position stream x2 y2)
+        (multiple-value-bind (rx3 ry3 sx3 sy3) (stream-record-position stream x3 y3)
+          (let* ((style (effective-line-style stream thickness))
+                 (record (make-bezier-output-record rx0 ry0 rx1 ry1 rx2 ry2 rx3 ry3
+                                                    :ink (stream-ink stream)
+                                                    :line-style style
+                                                    :clipping-region (stream-clipping-region stream))))
+            (finish-graphic stream record
+                            (lambda ()
+                              (medium-draw-bezier* (stream-medium stream)
+                                                   sx0 sy0 sx1 sy1 sx2 sy2 sx3 sy3
+                                                   :ink (stream-ink stream)
+                                                   :line-style style)))))))))
+
+(defun draw-bezier* (stream x0 y0 x1 y1 x2 y2 x3 y3
+                     &rest options &key line-thickness &allow-other-keys)
+  "Draw a cubic Bezier curve from (X0, Y0) to (X3, Y3).
+(X1, Y1) and (X2, Y2) pull the curve."
+  (apply #'invoke-with-drawing-options
+         stream
+         (lambda ()
+           (draw-bezier-1 stream x0 y0 x1 y1 x2 y2 x3 y3 line-thickness))
+         (without-thickness options)))
+
+(defun draw-bezier (stream point-0 point-1 point-2 point-3 &rest options)
+  "Draw a cubic Bezier curve through four points."
+  (apply #'draw-bezier* stream
+         (point-x point-0) (point-y point-0)
+         (point-x point-1) (point-y point-1)
+         (point-x point-2) (point-y point-2)
+         (point-x point-3) (point-y point-3)
+         options))
+
 (defun arrow-drawing-options (options)
   "Return OPTIONS without the keyword arguments that belong to an arrow."
   (loop for (key value) on options by #'cddr
@@ -518,6 +557,71 @@ a filled triangle, and the shaft stops at the base of each head."
   "Draw STRING at POINT."
   (apply #'draw-text* stream string (point-x point) (point-y point) options))
 
+(defclass bezier-displayed-output-record (displayed-output-record)
+  ((x0 :initarg :x0 :reader bezier-record-x0)
+   (y0 :initarg :y0 :reader bezier-record-y0)
+   (x1 :initarg :x1 :reader bezier-record-x1)
+   (y1 :initarg :y1 :reader bezier-record-y1)
+   (x2 :initarg :x2 :reader bezier-record-x2)
+   (y2 :initarg :y2 :reader bezier-record-y2)
+   (x3 :initarg :x3 :reader bezier-record-x3)
+   (y3 :initarg :y3 :reader bezier-record-y3)
+   (line-style :initarg :line-style :reader displayed-line-style))
+  (:documentation
+   "A recorded cubic Bezier curve.  The control points are in its own coordinates."))
+
+(defun make-bezier-output-record (x0 y0 x1 y1 x2 y2 x3 y3
+                                  &key (ink +foreground-ink+)
+                                    (line-style (make-line-style))
+                                    (clipping-region +everywhere+))
+  "Return a Bezier record.  The coordinates are in the parent's system."
+  (let* ((pad (/ (line-style-thickness (or line-style (make-line-style))) 2))
+         (left (min x0 x1 x2 x3))
+         (top (min y0 y1 y2 y3))
+         (record (make-instance 'bezier-displayed-output-record
+                                :x0 (- x0 left) :y0 (- y0 top)
+                                :x1 (- x1 left) :y1 (- y1 top)
+                                :x2 (- x2 left) :y2 (- y2 top)
+                                :x3 (- x3 left) :y3 (- y3 top)
+                                :ink ink
+                                :line-style line-style
+                                :clipping-region clipping-region)))
+    (set-output-record-position record left top)
+    (set-output-record-extent record
+                              (- pad) (- pad)
+                              (+ (- (max x0 x1 x2 x3) left) pad)
+                              (+ (- (max y0 y1 y2 y3) top) pad))
+    record))
+
+(defmethod output-record-refined-position-test
+    ((record bezier-displayed-output-record) x y)
+  (bezier-near-position-p (bezier-record-x0 record) (bezier-record-y0 record)
+                          (bezier-record-x1 record) (bezier-record-y1 record)
+                          (bezier-record-x2 record) (bezier-record-y2 record)
+                          (bezier-record-x3 record) (bezier-record-y3 record)
+                          x y
+                          (max 1 (/ (line-style-thickness
+                                     (or (displayed-line-style record)
+                                         (make-line-style)))
+                                    2))))
+
+(defmethod replay-displayed-output-record
+    ((record bezier-displayed-output-record) stream x-offset y-offset)
+  (let ((medium (stream-medium stream)))
+    (when medium
+      (multiple-value-bind (x y) (output-record-sheet-origin record)
+        (medium-draw-bezier* medium
+                             (+ x (bezier-record-x0 record) x-offset)
+                             (+ y (bezier-record-y0 record) y-offset)
+                             (+ x (bezier-record-x1 record) x-offset)
+                             (+ y (bezier-record-y1 record) y-offset)
+                             (+ x (bezier-record-x2 record) x-offset)
+                             (+ y (bezier-record-y2 record) y-offset)
+                             (+ x (bezier-record-x3 record) x-offset)
+                             (+ y (bezier-record-y3 record) y-offset)
+                             :ink (displayed-output-record-ink record)
+                             :line-style (displayed-line-style record))))))
+
 (defmethod replay-displayed-output-record
     ((record point-displayed-output-record) stream x-offset y-offset)
   (let ((medium (stream-medium stream)))
@@ -613,6 +717,11 @@ a filled triangle, and the shaft stops at the base of each head."
   (declare (ignore ink line-style))
   (push (list :line x1 y1 x2 y2) (medium-notes medium)))
 
+(defmethod medium-draw-bezier* ((medium noted-medium) x0 y0 x1 y1 x2 y2 x3 y3
+                                &key ink line-style)
+  (declare (ignore ink line-style))
+  (push (list :bezier x0 y0 x1 y1 x2 y2 x3 y3) (medium-notes medium)))
+
 (defmethod medium-draw-rectangle*
     ((medium noted-medium) x1 y1 x2 y2 &key filled ink line-style)
   (declare (ignore filled ink line-style))
@@ -635,6 +744,23 @@ a filled triangle, and the shaft stops at the base of each head."
                               &key start end align-x align-y text-style ink)
   (declare (ignore start end align-x align-y text-style ink))
   (push (list :text string x y) (medium-notes medium)))
+
+(behavior 'draw-bezier*
+  (let* ((medium (make-instance 'noted-medium))
+         (stream (make-instance 'output-recording-stream :medium medium)))
+    (draw-bezier* stream 0 0 0 1 1 1 1 0)
+    (should-eq :bezier (first (first (medium-notes medium))))
+    (should-be-true (output-record-contains-position-p
+                     (stream-output-history stream) 1/2 3/4))
+    (should-be-false (output-record-contains-position-p
+                      (stream-output-history stream) -2 -2))
+    (with-translation (stream 10 0)
+      (draw-bezier* stream 0 0 0 1 1 1 1 0))
+    (should-equal '(:bezier 10 0 10 1 11 1 11 0)
+                  (first (medium-notes medium)))
+    (setf (medium-notes medium) nil)
+    (replay (stream-output-history stream) stream)
+    (should-be-true (find :bezier (medium-notes medium) :key #'first))))
 
 (behavior 'draw-line*
   (let* ((medium (make-instance 'noted-medium))

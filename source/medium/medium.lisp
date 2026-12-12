@@ -58,6 +58,7 @@
            :medium-sheet
            :medium-text-style
            :medium-transformation
+           :medium-draw-bezier*
            :medium-draw-ellipse*
            :medium-draw-line*
            :medium-draw-point*
@@ -224,6 +225,23 @@ specifies it, and from the default text style otherwise."
   (:method ((medium basic-medium) x1 y1 x2 y2 &key ink line-style)
     (declare (ignore medium x1 y1 x2 y2 ink line-style))
     nil))
+
+(defgeneric medium-draw-bezier* (medium x0 y0 x1 y1 x2 y2 x3 y3 &key ink line-style)
+  (:documentation
+   "Draw a cubic Bezier curve on MEDIUM.  The coordinates are sheet
+coordinates.  The default strokes the curve as short lines.")
+  (:method ((medium basic-medium) x0 y0 x1 y1 x2 y2 x3 y3 &key ink line-style)
+    (let ((steps 32)
+          (previous-x x0)
+          (previous-y y0))
+      (loop for index from 1 to steps
+            for tt = (/ index steps)
+            do (multiple-value-bind (next-x next-y)
+                   (cubic-bezier-point x0 y0 x1 y1 x2 y2 x3 y3 tt)
+                 (medium-draw-line* medium previous-x previous-y next-x next-y
+                                    :ink ink :line-style line-style)
+                 (setf previous-x next-x
+                       previous-y next-y))))))
 
 (defgeneric medium-draw-rectangle* (medium x1 y1 x2 y2 &key filled ink line-style)
   (:documentation "Draw a rectangle on MEDIUM.")

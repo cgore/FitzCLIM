@@ -98,7 +98,8 @@ $0$ to $1$.
 
 The \texttt{design} type is the abstract base of the graphics protocol.
 The subclasses are \texttt{colored-design}, \texttt{opacity},
-\texttt{indirect-ink}, and \texttt{flipping-ink}.
+\texttt{indirect-ink}, \texttt{flipping-ink}, \texttt{pattern}, and
+\texttt{rectangular-tile}.
 
 \lispTypeSubsection{colored-design}
 
@@ -115,3 +116,18 @@ medium when it is drawn.
 
 The \texttt{flipping-ink} type is an ink that reverses the pixels it
 draws on.
+
+\lispTypeSubsection{pattern}
+
+The \texttt{pattern} type is a grid of designs.
+\texttt{make-pattern} takes a two-dimensional array and a sequence of
+designs.  The array's first dimension is the height and its second is
+the width.  Each entry is an index into the designs.
+\texttt{pattern-width} and \texttt{pattern-height} return the size in
+cells.  \texttt{pattern-design} returns the design of one cell.
+
+\lispTypeSubsection{rectangular-tile}
+
+The \texttt{rectangular-tile} type repeats a design.
+\texttt{make-rectangular-tile} takes the design and the width and
+height of one repeat.

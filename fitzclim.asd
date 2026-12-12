@@ -79,6 +79,8 @@
      (:module "graphics"
       :components
       ((:file "design")
+       (:file "pattern"
+        :depends-on ("design"))
        (:file "color"
         :depends-on ("design"))
        (:file "opacity"

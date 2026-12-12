@@ -50,6 +50,7 @@
            :draw-arrows*
            :draw-circle
            :draw-circle*
+           :draw-design
            :draw-ellipse
            :draw-ellipse*
            :draw-line
@@ -480,6 +481,75 @@ a filled triangle, and the shaft stops at the base of each head."
   "Draw a rectangle for each successive pair of POINTS."
   (apply #'draw-rectangles* stream points options))
 
+(defun clip-bounds (stream)
+  "Return the clipping region's bounding box as four values.
+An unbounded clip returns NIL."
+  (let ((clip (stream-clipping-region stream)))
+    (if (or (null clip) (everywhere-p clip) (nowhere-p clip))
+        nil
+        (bounding-rectangle* clip))))
+
+(defun draw-pattern-cells (stream pattern origin-x origin-y)
+  "Draw each cell of PATTERN as a filled unit square at ORIGIN-X, ORIGIN-Y."
+  (let ((designs (pattern-designs pattern))
+        (array (pattern-array pattern)))
+    (dotimes (y (pattern-height pattern))
+      (dotimes (x (pattern-width pattern))
+        (draw-rectangle* stream
+                         (+ origin-x x) (+ origin-y y)
+                         (+ origin-x x 1) (+ origin-y y 1)
+                         :filled t
+                         :ink (elt designs (aref array y x)))))))
+
+(defun draw-one-tile (stream design origin-x origin-y width height)
+  "Draw one repeat of DESIGN inside the tile box at ORIGIN-X, ORIGIN-Y."
+  (if (patternp design)
+      (dotimes (y (pattern-height design))
+        (dotimes (x (pattern-width design))
+          (when (and (< x width) (< y height))
+            (draw-rectangle* stream
+                             (+ origin-x x) (+ origin-y y)
+                             (+ origin-x x 1) (+ origin-y y 1)
+                             :filled t
+                             :ink (pattern-design design x y)))))
+      (draw-rectangle* stream origin-x origin-y
+                       (+ origin-x width) (+ origin-y height)
+                       :filled t
+                       :ink design)))
+
+(defun draw-rectangular-tile (stream tile)
+  "Repeat TILE across the clipping region.  An unbounded clip draws one repeat."
+  (let ((design (rectangular-tile-design tile))
+        (width (rectangular-tile-width tile))
+        (height (rectangular-tile-height tile)))
+    (multiple-value-bind (left top right bottom) (clip-bounds stream)
+      (if (null left)
+          (draw-one-tile stream design 0 0 width height)
+          (loop for origin-y from (* (floor top height) height) below bottom by height
+                do (loop for origin-x from (* (floor left width) width) below right by width
+                         do (draw-one-tile stream design origin-x origin-y
+                                           width height)))))))
+
+(defun draw-design (stream design &rest options)
+  "Draw DESIGN on STREAM.
+A pattern is drawn at the origin, one unit per cell.  A rectangular
+tile repeats across the clipping region.  Any other design fills that
+region.  An unbounded clip draws no uniform design."
+  (apply #'invoke-with-drawing-options
+         stream
+         (lambda ()
+           (cond ((patternp design)
+                  (draw-pattern-cells stream design 0 0))
+                 ((rectangular-tile-p design)
+                  (draw-rectangular-tile stream design))
+                 (t
+                  (multiple-value-bind (left top right bottom) (clip-bounds stream)
+                    (when left
+                      (draw-rectangle* stream left top right bottom
+                                       :filled t
+                                       :ink design))))))
+         options))
+
 (defun draw-polygon* (stream coordinates &rest options &key (closed t) (filled t)
                       line-thickness &allow-other-keys)
   "Draw a polygon through the coordinate pairs in COORDINATES."
@@ -744,6 +814,37 @@ a filled triangle, and the shaft stops at the base of each head."
                               &key start end align-x align-y text-style ink)
   (declare (ignore start end align-x align-y text-style ink))
   (push (list :text string x y) (medium-notes medium)))
+
+(defun rectangle-record-at (stream x y)
+  "Return the rectangle record whose origin is (X, Y)."
+  (find-if (lambda (record)
+             (and (typep record 'rectangle-displayed-output-record)
+                  (multiple-value-bind (origin-x origin-y)
+                      (output-record-position record)
+                    (and (= origin-x x) (= origin-y y)))))
+           (output-record-children (stream-output-history stream))))
+
+(behavior 'draw-design
+  (let* ((medium (make-instance 'noted-medium))
+         (stream (make-instance 'output-recording-stream :medium medium))
+         (pattern (make-pattern (make-array '(1 2) :initial-contents '((0 1)))
+                                (list +red+ +blue+))))
+    (draw-design stream pattern)
+    (should-eq +red+ (displayed-output-record-ink (rectangle-record-at stream 0 0)))
+    (should-eq +blue+ (displayed-output-record-ink (rectangle-record-at stream 1 0)))
+    (should-be-null (rectangle-record-at stream 2 0))
+    (clear-output-record (stream-output-history stream))
+    (with-drawing-options (stream :clipping-region (make-rectangle* 0 0 4 1))
+      (draw-design stream (make-rectangular-tile pattern 2 1)))
+    (should-eq +red+ (displayed-output-record-ink (rectangle-record-at stream 0 0)))
+    (should-eq +blue+ (displayed-output-record-ink (rectangle-record-at stream 1 0)))
+    (should-eq +red+ (displayed-output-record-ink (rectangle-record-at stream 2 0)))
+    (should-eq +blue+ (displayed-output-record-ink (rectangle-record-at stream 3 0)))
+    (clear-output-record (stream-output-history stream))
+    (with-drawing-options (stream :clipping-region (make-rectangle* 1 2 4 5))
+      (draw-design stream +red+))
+    (should-equal '(:rectangle 1 2 4 5) (first (medium-notes medium)))
+    (should-eq +red+ (displayed-output-record-ink (rectangle-record-at stream 1 2)))))
 
 (behavior 'draw-bezier*
   (let* ((medium (make-instance 'noted-medium))

@@ -120,7 +120,12 @@
            :stream-line-style
            :stream-medium
            :stream-output-history
+           :stream-advance-to-column
+           :stream-end-of-line-action
+           :stream-end-of-page-action
+           :stream-page-height
            :stream-recording-p
+           :stream-text-margin
            :stream-text-style
            :stream-transformation
            :text-displayed-output-record
@@ -881,6 +886,22 @@ drawn at, before alignment."))
     :initform 0
     :accessor stream-left-margin
     :documentation "The x terpri returns to.  Indenting output raises it.")
+   (text-margin
+    :initform nil
+    :accessor stream-text-margin
+    :documentation "The x at which a line wraps, or NIL when the line does not wrap.")
+   (end-of-line-action
+    :initform :allow
+    :accessor stream-end-of-line-action
+    :documentation "What to do at the text margin: :WRAP, :SCROLL, or :ALLOW.")
+   (end-of-page-action
+    :initform :allow
+    :accessor stream-end-of-page-action
+    :documentation "What to do past the page height: :WRAP, :SCROLL, or :ALLOW.")
+   (page-height
+    :initform nil
+    :accessor stream-page-height
+    :documentation "The y at which a page ends, or NIL when the page does not end.")
    (ink
     :initform +foreground-ink+
     :accessor stream-ink)
@@ -968,13 +989,45 @@ The cursor is in the root record's coordinates."))
 (defmethod sb-gray:stream-terpri ((stream output-recording-stream))
   (setf (stream-cursor-x stream) (stream-left-margin stream))
   (incf (stream-cursor-y stream) (text-line-height (stream-text-style stream)))
+  (let ((limit (stream-page-height stream)))
+    (when (and limit
+               (>= (stream-cursor-y stream) limit)
+               (member (stream-end-of-page-action stream) '(:wrap :scroll)))
+      (setf (stream-cursor-y stream) 0)))
   nil)
 
+(defun wrap-before-character? (stream character)
+  "Return true when CHARACTER should start a new line."
+  (let ((margin (stream-text-margin stream))
+        (width (nth-value 0 (text-metrics (stream-text-style stream)
+                                          (string character)))))
+    (and margin
+         (member (stream-end-of-line-action stream) '(:wrap :scroll))
+         (> (stream-cursor-x stream) (stream-left-margin stream))
+         (> (+ (stream-cursor-x stream) width) margin))))
+
 (defmethod sb-gray:stream-write-char ((stream output-recording-stream) character)
-  (if (char= character #\Newline)
-      (sb-gray:stream-terpri stream)
-      (record-text-line stream (string character)))
+  (cond ((char= character #\Newline)
+         (sb-gray:stream-terpri stream))
+        (t
+         (when (wrap-before-character? stream character)
+           (sb-gray:stream-terpri stream))
+         (record-text-line stream (string character))))
   character)
+
+(defmethod sb-gray:stream-advance-to-column ((stream output-recording-stream) column)
+  (if (> (stream-cursor-x stream) column)
+      nil
+      (let ((space (nth-value 0 (text-metrics (stream-text-style stream) " "))))
+        (loop while (<= (+ (stream-cursor-x stream) space) column)
+              do (write-char #\Space stream))
+        (setf (stream-cursor-x stream) column)
+        column)))
+
+(defun stream-advance-to-column (stream column)
+  "Move STREAM's cursor to COLUMN, writing spaces along the way.
+Return COLUMN.  Return NIL when the cursor is already past COLUMN."
+  (sb-gray:stream-advance-to-column stream column))
 
 (defmethod sb-gray:stream-write-string
     ((stream output-recording-stream) string &optional (start 0) end)
@@ -1157,6 +1210,27 @@ An omitted keyword leaves that flag as it is."
       (should-equal "Q" (displayed-text
                          (first (output-record-children group))))
       (should= 1 (output-record-count group)))))
+
+(behavior 'stream-advance-to-column
+  (let ((stream (make-instance 'output-recording-stream)))
+    (should= 36/5 (stream-advance-to-column stream 36/5))
+    (should-equal " " (displayed-text
+                       (first (output-record-children
+                               (stream-output-history stream)))))
+    (write-string "Hi" stream)
+    (should-be-null (stream-advance-to-column stream 0))
+    (should= 30 (stream-advance-to-column stream 30))
+    (should= 30 (stream-cursor-x stream))
+    (setf (stream-text-margin stream) 30
+          (stream-end-of-line-action stream) :wrap)
+    (write-char #\M stream)
+    (should= 12 (stream-cursor-y stream))
+    (should= 36/5 (stream-cursor-x stream))
+    (setf (stream-page-height stream) 24
+          (stream-end-of-page-action stream) :wrap
+          (stream-cursor-y stream) 12)
+    (terpri stream)
+    (should= 0 (stream-cursor-y stream))))
 
 (behavior 'replay
   (let ((stream (make-instance 'output-recording-stream))

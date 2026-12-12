@@ -34,7 +34,7 @@
 
 (in-package :FitzCLIM/geometry)
 
-(defclass polygon (region)
+(defclass polygon (area)
   ()
   (:documentation "A filled polygon.  The boundary is inside."))
 
@@ -83,6 +83,23 @@
           do (funcall function
                       (point-x start) (point-y start)
                       (point-x end) (point-y end)))))
+
+(defgeneric map-over-polygon-coordinates (function region)
+  (:documentation
+   "Call FUNCTION with the x and y of each vertex of REGION.
+REGION is a polygon or a polyline."))
+
+(defmethod map-over-polygon-coordinates (function (region standard-polygon))
+  (dolist (point (polygon-points region))
+    (funcall function (point-x point) (point-y point))))
+
+(defgeneric map-over-polygon-segments (function region)
+  (:documentation
+   "Call FUNCTION with x1, y1, x2, and y2 of each segment of REGION.
+REGION is a polygon or a polyline.  A polygon includes the closing edge."))
+
+(defmethod map-over-polygon-segments (function (region standard-polygon))
+  (map-polygon-edges region function))
 
 (defun position-on-segment-p (x y x1 y1 x2 y2)
   "Return true when (X, Y) lies on the closed segment from (X1, Y1) to
@@ -140,6 +157,8 @@ The interior test is the even-odd rule."
 
 (export '(make-polygon
           make-polygon*
+          map-over-polygon-coordinates
+          map-over-polygon-segments
           map-polygon-edges
           polygon
           polygon-convex-p
@@ -158,4 +177,17 @@ The interior test is the even-odd rule."
     (should-be-false (region-contains-position-p square 5 1))
     (should-be-false (region-contains-position-p square -0.1 1))
     (should-be-true (region-contains-region-p square (make-point 2 2)))
-    (should-be-false (region-contains-region-p square (make-point 6 0)))))
+    (should-be-false (region-contains-region-p square (make-point 6 0)))
+    (should-be-true (areap square))
+    (let ((vertices nil)
+          (segments 0))
+      (map-over-polygon-coordinates (lambda (x y)
+                                      (declare (ignore x y))
+                                      (push t vertices))
+                                    square)
+      (map-over-polygon-segments (lambda (x1 y1 x2 y2)
+                                   (declare (ignore x1 y1 x2 y2))
+                                   (incf segments))
+                                 square)
+      (should= 4 (length vertices))
+      (should= 4 segments))))

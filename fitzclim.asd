@@ -62,14 +62,18 @@
         :depends-on ("point"))
        (:file "polygon"
         :depends-on ("point"))
+       (:file "line"
+        :depends-on ("rectangle" "polygon"))
        (:file "transformation"
         :depends-on ("point"))
        (:file "combine"
         :depends-on ("rectangle" "polygon"))
+       (:file "ellipse"
+        :depends-on ("line" "combine" "transformation"))
        (:file "transform-region"
-        :depends-on ("combine" "transformation"))
+        :depends-on ("combine" "transformation" "ellipse" "line"))
        (:file "bounding-rectangle"
-        :depends-on ("polygon" "rectangle" "combine"))))
+        :depends-on ("polygon" "rectangle" "combine" "ellipse" "line"))))
      (:module "graphics"
       :components
       ((:file "design")

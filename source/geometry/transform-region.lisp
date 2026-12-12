@@ -82,6 +82,66 @@
                                                        (rectangle-max-y region))))
                     :convex-p t)))
 
+(defmethod transform-region ((transformation transformation) (region standard-line))
+  (make-line (transform-point transformation (line-start-point region))
+             (transform-point transformation (line-end-point region))))
+
+(defmethod transform-region ((transformation transformation)
+                             (region standard-polyline))
+  (make-polyline (mapcar (lambda (point) (transform-point transformation point))
+                         (polyline-points region))
+                 :closed (polyline-closed region)))
+
+(defmethod transform-region ((transformation transformation) (region standard-path))
+  (make-path (mapcar (lambda (segment) (transform-region transformation segment))
+                     (path-segments region))))
+
+(defun transform-radius-vector (transformation dx dy)
+  "Return the image of the vector (DX, DY) under TRANSFORMATION."
+  (multiple-value-bind (x y) (transform-position transformation dx dy)
+    (multiple-value-bind (origin-x origin-y)
+        (transform-position transformation 0 0)
+      (values (- x origin-x) (- y origin-y)))))
+
+(defun transform-elliptical-region (transformation region constructor)
+  "Return the image of an ellipse or an elliptical arc.
+CONSTRUCTOR is MAKE-ELLIPSE* or MAKE-ELLIPTICAL-ARC*.  A singular
+transformation has no elliptical image."
+  (when (transformation-singular-p transformation)
+    (error 'singular-transformation))
+  (multiple-value-bind (center-x center-y)
+      (transform-position transformation
+                          (elliptical-center-x region)
+                          (elliptical-center-y region))
+    (multiple-value-bind (radius-1-dx radius-1-dy)
+        (transform-radius-vector transformation
+                                 (elliptical-radius-1-dx region)
+                                 (elliptical-radius-1-dy region))
+      (multiple-value-bind (radius-2-dx radius-2-dy)
+          (transform-radius-vector transformation
+                                   (elliptical-radius-2-dx region)
+                                   (elliptical-radius-2-dy region))
+        (funcall constructor center-x center-y
+                 radius-1-dx radius-1-dy
+                 radius-2-dx radius-2-dy
+                 :start-angle (ellipse-start-angle region)
+                 :end-angle (ellipse-end-angle region))))))
+
+(defmethod transform-region ((transformation transformation)
+                             (region standard-ellipse))
+  (transform-elliptical-region transformation region #'make-ellipse*))
+
+(defmethod transform-region ((transformation transformation)
+                             (region standard-elliptical-arc))
+  (transform-elliptical-region transformation region #'make-elliptical-arc*))
+
+(defmethod transform-region ((transformation transformation)
+                             (region standard-region-intersection))
+  (make-instance 'standard-region-intersection
+                 :regions (mapcar (lambda (member)
+                                    (transform-region transformation member))
+                                  (region-intersection-regions region))))
+
 (defmethod transform-region ((transformation transformation)
                              (region standard-polygon))
   (make-polygon (mapcar (lambda (point) (transform-point transformation point))
@@ -111,4 +171,12 @@
          (image (transform-region shear (make-rectangle* 0 0 2 2))))
     (should-be-true (polygonp image))
     (should-be-true (polygon-convex-p image))
-    (should-be-true (region-contains-position-p image 1 1))))
+    (should-be-true (region-contains-position-p image 1 1)))
+  (let ((shift (make-translation-transformation 10 0)))
+    (should-be-true (region-equal (make-line* 10 0 14 0)
+                                  (transform-region shift (make-line* 0 0 4 0))))
+    (should-be-true (region-equal (make-ellipse* 10 0 1 0 0 1)
+                                  (transform-region shift (make-ellipse* 0 0 1 0 0 1)))))
+  (let ((turn (make-transformation 0 -1 1 0 0 0)))
+    (should-be-true (region-equal (make-ellipse* 0 0 1 0 0 1)
+                                  (transform-region turn (make-ellipse* 0 0 1 0 0 1))))))

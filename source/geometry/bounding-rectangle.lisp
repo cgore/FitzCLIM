@@ -41,11 +41,6 @@
    no edges.")
   (:report "The empty region has no bounding rectangle."))
 
-(defgeneric bounding-rectangle* (region)
-  (:documentation
-   "Return LEFT, TOP, RIGHT, and BOTTOM of the smallest axis-aligned
-   rectangle that covers REGION."))
-
 (defmethod bounding-rectangle* ((region nowhere))
   (error 'bounding-rectangle-of-nowhere))
 
@@ -63,6 +58,21 @@
         (ys (mapcar #'point-y (polygon-points region))))
     (values (reduce #'min xs) (reduce #'min ys)
             (reduce #'max xs) (reduce #'max ys))))
+
+(defmethod bounding-rectangle* ((region standard-region-difference))
+  (bounding-rectangle* (region-difference-minuend region)))
+
+(defmethod bounding-rectangle* ((region standard-region-intersection))
+  (let* ((boxes (mapcar (lambda (member)
+                          (multiple-value-list (bounding-rectangle* member)))
+                        (region-intersection-regions region)))
+         (left (reduce #'max boxes :key #'first))
+         (top (reduce #'max boxes :key #'second))
+         (right (reduce #'min boxes :key #'third))
+         (bottom (reduce #'min boxes :key #'fourth)))
+    (when (or (< right left) (< bottom top))
+      (error 'bounding-rectangle-of-nowhere))
+    (values left top right bottom)))
 
 (defmethod bounding-rectangle* ((region standard-region-set))
   (let ((boxes (mapcar (lambda (member)
@@ -138,4 +148,16 @@ BOUNDING-RECTANGLE-OF-NOWHERE for them."
   (block caught
     (handler-case (bounding-rectangle +nowhere+)
       (bounding-rectangle-of-nowhere () (return-from caught t)))
-    (should-be-true nil)))
+    (should-be-true nil))
+  (let ((box (bounding-rectangle (make-line* 0 1 4 3))))
+    (should= 0 (rectangle-min-x box))
+    (should= 1 (rectangle-min-y box))
+    (should= 4 (rectangle-max-x box))
+    (should= 3 (rectangle-max-y box)))
+  (let ((box (bounding-rectangle (make-elliptical-arc* 0 0 1 0 0 1
+                                                       :start-angle 0
+                                                       :end-angle (/ pi 2)))))
+    (should-be-true (coordinate-near-p 0 (rectangle-min-x box)))
+    (should-be-true (coordinate-near-p 0 (rectangle-min-y box)))
+    (should-be-true (coordinate-near-p 1 (rectangle-max-x box)))
+    (should-be-true (coordinate-near-p 1 (rectangle-max-y box)))))

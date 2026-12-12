@@ -37,14 +37,19 @@
         :sigma/behave)
   (:export :+everywhere+
            :+nowhere+
+           :area
+           :areap
            :everywhere-p
            :nowhere-p
+           :path
+           :pathp
            :region
            :region-contains-position-p
            :region-contains-region-p
            :region-difference
            :region-equal
            :region-intersection
+           :region-intersection-regions
            :region-intersects-region-p
            :region-set
            :region-set-p
@@ -52,14 +57,35 @@
            :region-union
            :regionp
            :standard-region-difference
+           :standard-region-intersection
            :standard-region-set))
 (in-package :FitzCLIM/geometry)
 
 (defclass region ()
   ()
   (:documentation
-   "A set of points in the plane.  Points, rectangles, polygons, and
-   region sets are regions."))
+   "A set of points in the plane.  Points, paths, areas, and region
+   sets are regions."))
+
+(defclass path (region)
+  ()
+  (:documentation
+   "A one-dimensional region.  Lines, polylines, elliptical arcs, and
+   compound paths are paths."))
+
+(defclass area (region)
+  ()
+  (:documentation
+   "A two-dimensional region.  Rectangles, polygons, and ellipses are
+   areas."))
+
+(defun pathp (object)
+  "Return true if OBJECT is a path."
+  (typep object 'path))
+
+(defun areap (object)
+  "Return true if OBJECT is an area."
+  (typep object 'area))
 
 (defun regionp (object)
   "Return true if OBJECT is a region."
@@ -150,6 +176,11 @@
 (defgeneric region-difference (region1 region2)
   (:documentation
    "Return the points of REGION1 that do not lie in REGION2."))
+
+(defgeneric bounding-rectangle* (region)
+  (:documentation
+   "Return LEFT, TOP, RIGHT, and BOTTOM of the smallest axis-aligned
+   rectangle that covers REGION."))
 
 (defmethod region-contains-position-p ((region nowhere) x y)
   (declare (ignore x y))

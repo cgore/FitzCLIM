@@ -34,7 +34,7 @@
 
 (in-package :FitzCLIM/geometry)
 
-(defclass rectangle (region)
+(defclass rectangle (area)
   ()
   (:documentation
    "An axis-aligned rectangle.  Top is the smaller y coordinate, and
@@ -206,6 +206,8 @@ has already decided that the union is itself a rectangle."
 (behavior 'make-rectangle*
   (let ((rectangle (make-rectangle* 4 1 0 3)))
     (should-be-true (rectanglep rectangle))
+    (should-be-true (areap rectangle))
+    (should-be-false (pathp rectangle))
     (should= 0 (rectangle-min-x rectangle))
     (should= 1 (rectangle-min-y rectangle))
     (should= 4 (rectangle-max-x rectangle))

@@ -35,8 +35,9 @@
 \lispPackageChapter{FitzCLIM/geometry}
 
 The \texttt{FitzCLIM/geometry} package is the geometry protocol.  It
-provides points, rectangles, polygons, affine transformations, and the
-region operations on them: containment, union, intersection, difference,
+provides points, lines, polylines, paths, rectangles, polygons,
+ellipses, elliptical arcs, affine transformations, and the region
+operations on them: containment, union, intersection, difference,
 equality, and bounding rectangles.  The protocol stays two-dimensional.
 Regions, transforms, and clipping are a plane, and they stay out of the
 scene graph of the 3D pane.
@@ -716,6 +717,57 @@ The \texttt{transformation} type is a mapping of positions to
 positions.  \texttt{standard-transformation} is the affine form:
 $x' = \texttt{mxx} \, x + \texttt{mxy} \, y + \texttt{tx}$ and
 $y' = \texttt{myx} \, x + \texttt{myy} \, y + \texttt{ty}$.
+
+\lispTypeSubsection{line}
+
+The \texttt{line} type is a line segment.  \texttt{make-line} takes the
+two endpoints, and \texttt{make-line*} takes their four coordinates.
+The endpoints are inside the segment.  A segment read in the opposite
+order is the same region.
+
+\lispTypeSubsection{polyline}
+
+The \texttt{polyline} type is a chain of line segments.
+\texttt{make-polyline} takes the vertices.  \texttt{:closed} true joins
+the last vertex to the first.  \texttt{make-polyline*} reads a flat
+coordinate list and accepts the same keyword.
+\texttt{map-over-polygon-coordinates} and
+\texttt{map-over-polygon-segments} walk a polygon or a polyline.  A
+polygon includes its closing edge.  An open polyline does not.
+
+\lispTypeSubsection{path}
+
+The \texttt{path} type is a one-dimensional region.  Lines, polylines,
+and elliptical arcs are paths.  \texttt{make-path} joins other paths
+into one.  A position is on the compound path when it is on some piece.
+
+\lispTypeSubsection{ellipse}
+
+The \texttt{ellipse} type is a filled ellipse.  \texttt{make-ellipse*}
+takes the center and two radius vectors.  The radii must not be
+parallel.  Angles are measured in radians from the first radius toward
+the second.  \texttt{:start-angle} and \texttt{:end-angle} select a pie
+slice, swept counterclockwise.  \texttt{nil} and \texttt{nil} is the
+whole ellipse, as is any pair that differs by a whole number of turns.
+The boundary is inside, and so is the center of a pie slice.
+\texttt{ellipse-center-point} returns the center.
+\texttt{ellipse-radii} returns the two vectors as four values.
+
+\lispTypeSubsection{elliptical-arc}
+
+The \texttt{elliptical-arc} type is the curve of an ellipse, with the
+same center, radii, and angles.  The interior is not part of the arc.
+
+\lispTypeSubsection{area}
+
+The \texttt{area} type is a two-dimensional region.  Rectangles,
+polygons, and ellipses are areas.
+
+\lispTypeSubsection{standard-region-intersection}
+
+The \texttt{standard-region-intersection} type is the region of points
+that lie in every member.  A pair that simplifies to one region, or to
+the empty region, is stored as that region instead.
 
 \section{Conditions}
 

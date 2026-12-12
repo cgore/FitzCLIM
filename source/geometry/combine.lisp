@@ -150,6 +150,43 @@ Rectangles that form a larger rectangle are joined."
 (defmethod region-intersection-2 ((region-1 standard-polygon) (region-2 point))
   (region-intersection-2 region-2 region-1))
 
+(defclass standard-region-intersection (region)
+  ((regions
+    :initarg :regions
+    :reader region-intersection-regions
+    :documentation "The regions whose common points this holds."))
+  (:documentation
+   "The points that lie in every member region.  A pair that simplifies
+to one region, or to the empty region, is stored as that region
+instead."))
+
+(defmethod region-contains-position-p ((region standard-region-intersection) x y)
+  (every (lambda (member)
+           (region-contains-position-p member x y))
+         (region-intersection-regions region)))
+
+(defun bounding-rectangles-overlap-p (region-1 region-2)
+  "Return true when the bounding rectangles of the two regions meet."
+  (multiple-value-bind (left-1 top-1 right-1 bottom-1)
+      (bounding-rectangle* region-1)
+    (multiple-value-bind (left-2 top-2 right-2 bottom-2)
+        (bounding-rectangle* region-2)
+      (and (<= left-1 right-2) (<= left-2 right-1)
+           (<= top-1 bottom-2) (<= top-2 bottom-1)))))
+
+(defmethod region-intersection-2 ((region-1 region) (region-2 region))
+  (if (bounding-rectangles-overlap-p region-1 region-2)
+      (make-instance 'standard-region-intersection
+                     :regions (list region-1 region-2))
+      +nowhere+))
+
+(defmethod region-difference ((region1 region) (region2 region))
+  (if (bounding-rectangles-overlap-p region1 region2)
+      (make-instance 'standard-region-difference
+                     :minuend region1
+                     :subtrahend region2)
+      region1))
+
 (defmethod region-intersection ((region region) &rest regions)
   (reduce #'region-intersection-2 regions :initial-value region))
 

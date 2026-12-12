@@ -57,7 +57,9 @@
            :frame-disabled-commands
            :frame-exit
            :frame-height
+           :frame-icon
            :frame-layouts
+           :frame-maintain-presentation-histories
            :frame-manager
            :frame-menu-bar
            :frame-menu-table
@@ -65,6 +67,7 @@
            :frame-named-panes
            :frame-panes
            :frame-pending-commands
+           :frame-pointer-documentation
            :frame-pretty-name
            :frame-properties
            :frame-state
@@ -175,7 +178,24 @@
     :initform nil
     :accessor frame-manager
     :documentation "The frame manager that has adopted this frame, or NIL.")
+   (icon
+    :initarg :icon
+    :initform nil
+    :accessor frame-icon
+    :documentation "The frame's icon, or NIL.")
+   (pointer-documentation
+    :initarg :pointer-documentation
+    :initform t
+    :accessor frame-pointer-documentation
+    :documentation "The pane that shows pointer documentation.
+T uses the default pane.  NIL shows none.")
+   (maintain-presentation-histories
+    :initarg :maintain-presentation-histories
+    :initform t
+    :accessor frame-maintain-presentation-histories
+    :documentation "True when the frame keeps a presentation history.")
    (properties
+    :initarg :properties
     :initform nil
     :accessor %frame-properties
     :documentation "An alist of property indicators and values."))
@@ -284,13 +304,19 @@ DEFINE-NAME-COMMAND, which adds a command to this frame's table.
 names commands that start disabled.  :TOP-LEVEL is a function and
 its extra arguments.  :PANE is one pane form.  :PANES and :LAYOUTS
 build named sheets.  :GEOMETRY is a width and a height.
+:ICON is stored on the frame.  :POINTER-DOCUMENTATION is T, NIL, or
+a pane name.  :MAINTAIN-PRESENTATION-HISTORIES is T or NIL.
+:USER-PROPERTIES is an alist of indicators and values.
 :DOCUMENTATION is the class docstring.  The command table becomes
 *DEFAULT-COMMAND-TABLE* for later DEFINE-COMMAND forms."
   (dolist (option options)
     (unless (member (first option)
                     '(:command-table :command-definer :pretty-name
                       :menu-bar :disabled-commands :top-level
-                      :pane :panes :layouts :geometry :documentation))
+                      :pane :panes :layouts :geometry :documentation
+                      :icon :pointer-documentation
+                      :maintain-presentation-histories
+                      :user-properties))
       (error "The frame option ~S is not implemented yet." (first option))))
   (multiple-value-bind (table-name inherit-from)
       (parse-frame-command-table name options)
@@ -335,7 +361,17 @@ build named sheets.  :GEOMETRY is a width and a height.
                         :top-level ,(frame-top-level-initform options)
                         ,@(when geometry
                             `(:width ,(second geometry)
-                              :height ,(third geometry)))))
+                              :height ,(third geometry)))
+                        ,@(let ((icon (frame-option options :icon)))
+                            (when icon `(:icon ,(second icon))))
+                        ,@(let ((pointer (frame-option options :pointer-documentation)))
+                            (when pointer `(:pointer-documentation ,(second pointer))))
+                        ,@(let ((histories (frame-option options
+                                                         :maintain-presentation-histories)))
+                            (when histories
+                              `(:maintain-presentation-histories ,(second histories))))
+                        ,@(let ((properties (frame-option options :user-properties)))
+                            (when properties `(:properties ',(rest properties))))))
             (pane-method
               (cond
                 (panes
@@ -716,7 +752,7 @@ arguments are passed to that function."))
    (handler-case
        (progn
          (macroexpand-1 '(define-application-frame bad-option-frame () ()
-                          (:icon nil)))
+                          (:scroll-bars t)))
          nil)
      (error () t)))
   (should-be-true
@@ -795,6 +831,15 @@ arguments are passed to that function."))
   (:command-definer nil)
   (:menu-bar nil))
 
+(define-application-frame noted-options-frame ()
+  ()
+  (:command-definer nil)
+  (:menu-bar nil)
+  (:icon :badge)
+  (:pointer-documentation nil)
+  (:maintain-presentation-histories nil)
+  (:user-properties (prompt . "Go") (units . :metric)))
+
 (behavior 'frame-options
   (let ((frame (make-application-frame 'option-frame)))
     (should-eq (find-command-table 'other-menu) (frame-menu-table frame))
@@ -824,7 +869,16 @@ arguments are passed to that function."))
   (let ((bare (make-application-frame 'bare-frame)))
     (should-be-null (frame-menu-table bare))
     (should-be-null (frame-panes bare))
-    (should-be-null (frame-current-panes bare)))
+    (should-be-null (frame-current-panes bare))
+    (should-be-null (frame-icon bare))
+    (should-eq t (frame-pointer-documentation bare))
+    (should-be-true (frame-maintain-presentation-histories bare)))
+  (let ((noted (make-application-frame 'noted-options-frame)))
+    (should-eq :badge (frame-icon noted))
+    (should-be-null (frame-pointer-documentation noted))
+    (should-be-false (frame-maintain-presentation-histories noted))
+    (should-equal "Go" (frame-properties noted 'prompt))
+    (should-eq :metric (frame-properties noted 'units)))
   (should-be-true
    (handler-case
        (progn
